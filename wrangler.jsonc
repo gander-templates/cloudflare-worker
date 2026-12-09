@@ -1,0 +1,99 @@
+/**
+ * For more details on how to configure Wrangler, refer to:
+ * https://developers.cloudflare.com/workers/wrangler/configuration/
+ */
+{
+    "$schema": "node_modules/wrangler/config-schema.json",
+    "name": "cloudflare-worker",
+    "main": "src/index.ts",
+    "compatibility_date": "2026-12-01",
+    "compatibility_flags": ["nodejs_compat"],
+    /**
+     * WHEN: keep everything on while developing. In production with real traffic, lower head_sampling_rate
+     * (e.g. 0.1) to cut cost and noise, or set redact_query_string: true if URLs carry tokens or personal data.
+     * Keep persist: true on logs/traces, otherwise they are not stored and cannot be searched later.
+     * Change observability here, not in the dashboard: a dashboard edit must be copied to this file,
+     * otherwise the next `wrangler deploy` overwrites it.
+     */
+    "observability": {
+        "enabled": true,
+        // "head_sampling_rate": 1, // default
+        // "redact_query_string": false, // default
+        "issues": {
+            "enabled": true
+        },
+        "logs": {
+            "enabled": true
+            // "head_sampling_rate": 1, // default
+            // "invocation_logs": true, // default
+            // "persist": true // default
+        },
+        "traces": {
+            "enabled": true
+            // "head_sampling_rate": 1, // default
+            // "persist": true // default
+        }
+    },
+    // "upload_source_maps": true, // default since Wrangler 4.150
+    /**
+     * WHEN: keep on if any var or secret is edited in the dashboard; turn off only if wrangler.jsonc is the single source of truth.
+     * Vars set in the dashboard (Settings > Variables and Secrets) survive `wrangler deploy`.
+     * https://developers.cloudflare.com/workers/wrangler/configuration/#environment-variables
+     */
+    "keep_vars": true,
+    /**
+     * WHEN: previews are the dev environment (non-production branches on workers.dev), so keep full observability here.
+     * Previews (`npx wrangler preview`, run by Workers Builds for non-production branches).
+     * https://developers.cloudflare.com/workers/previews/configuration/
+     */
+    "previews": {
+        // Dev values are explicit (not commented) so previews stay fully sampled and unredacted
+        // even after production is tuned down at the top level.
+        "observability": {
+            "enabled": true,
+            "head_sampling_rate": 1, // default
+            "redact_query_string": false, // default
+            "issues": {
+                "enabled": true
+            },
+            "logs": {
+                "enabled": true,
+                "head_sampling_rate": 1, // default
+                "invocation_logs": true, // default
+                "persist": true // default
+            },
+            "traces": {
+                "enabled": true,
+                "head_sampling_rate": 1, // default
+                "persist": true // default
+            }
+        }
+    }
+    /**
+     * Pages Functions equivalent: static files from ./public plus Worker code for /api/* only
+     * (the rest is served as free static requests). Routes are matched in src/index.ts.
+     * WHEN: the Worker also serves a frontend/static files (replaces Cloudflare Pages).
+     * https://developers.cloudflare.com/workers/static-assets/binding/
+     */
+    // "assets": {
+    //     "directory": "./public",
+    //     "binding": "ASSETS",
+    //     "run_worker_first": ["/api/*"]
+    // },
+    /**
+     * Variant for a built site (e.g. Astro): the Worker runs for pages only, while
+     * /_astro/* and files with an extension stay free static requests. Negative patterns are supported.
+     */
+    // "assets": {
+    //     "directory": "./dist",
+    //     "binding": "ASSETS",
+    //     "html_handling": "drop-trailing-slash",
+    //     "not_found_handling": "404-page",
+    //     "run_worker_first": ["/*", "!/_astro/*", "!/*.*"]
+    // },
+    /**
+     * Build step. WHEN: assets or code are generated (static site generator, bundler) before deploy. Runs before bundling in `wrangler dev` and `wrangler deploy`.
+     * https://developers.cloudflare.com/workers/wrangler/configuration/#custom-builds
+     */
+    // "build": { "command": "npm run build" },
+}
