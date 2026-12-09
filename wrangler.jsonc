@@ -68,18 +68,18 @@
                 "persist": true // default
             }
         }
-    }
+    },
     /**
      * Pages Functions equivalent: static files from ./public plus Worker code for /api/* only
      * (the rest is served as free static requests). Routes are matched in src/index.ts.
      * WHEN: the Worker also serves a frontend/static files (replaces Cloudflare Pages).
      * https://developers.cloudflare.com/workers/static-assets/binding/
      */
-    // "assets": {
-    //     "directory": "./public",
-    //     "binding": "ASSETS",
-    //     "run_worker_first": ["/api/*"]
-    // },
+    "assets": {
+        "directory": "./public",
+        "binding": "ASSETS",
+        "run_worker_first": ["/api/*"]
+    }
     /**
      * Variant for a built site (e.g. Astro): the Worker runs for pages only, while
      * /_astro/* and files with an extension stay free static requests. Negative patterns are supported.
