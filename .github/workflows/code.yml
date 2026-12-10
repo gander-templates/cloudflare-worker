@@ -19,9 +19,7 @@ jobs:
         runs-on: ubuntu-26.04
         permissions:
             contents: read
-            # PRIVATE repo: code scanning is unavailable on Free, so the SARIF upload
-            # is disabled below. Restore together with the SARIF steps.
-            # security-events: write # upload Trivy SARIF to the Security tab
+            security-events: write # upload Trivy SARIF to the Security tab
         steps:
             # audit mode only (logs egress, doesn't block); switch to
             # egress-policy: block with an allowed-endpoints list once the audit
@@ -64,14 +62,14 @@ jobs:
                   output-file: sbom.spdx.json
                   syft-version: v1.51.1
                   config: .syft.yaml
-            # PRIVATE repo: no Actions artifacts (account-wide 500 MB quota runs out and
-            # then every run fails). Restore for a public repo.
-            # - name: Upload SBOM
-            #   uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-            #   with:
-            #     name: sbom
-            #     path: sbom.spdx.json
-            #     retention-days: ${{ vars.ARTIFACT_RETENTION_DAYS || '3' }}
+                  upload-artifact: false # uploaded explicitly below, with our retention
+            - name: Upload SBOM
+              id: upload-sbom
+              uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+              with:
+                  name: sbom
+                  path: sbom.spdx.json
+                  retention-days: ${{ vars.ARTIFACT_RETENTION_DAYS || '3' }}
             # Uploaded above first so the SBOM is still available to inspect if
             # this step fails the job. ignore-unfixed: no point failing CI on a
             # CVE with no available patch yet. SARIF output (instead of the
@@ -85,28 +83,24 @@ jobs:
                   severity: CRITICAL,HIGH
                   exit-code: "1"
                   ignore-unfixed: true
-                  # PRIVATE repo: plain table in the job log (no SARIF upload available).
-                  format: table
-                  # format: sarif
-                  # output: trivy-results.sarif
+                  format: sarif
+                  output: trivy-results.sarif
             # if: always() so a failed scan above still gets its findings
             # uploaded for review in the Security tab.
-            # PRIVATE repo: SARIF upload fails without GitHub Code Security
-            # ("Resource not accessible by integration"). Restore for a public repo.
-            # - name: Upload Trivy SARIF
-            #   if: always()
-            #   uses: github/codeql-action/upload-sarif@1c5b675653bb5c22dbe9b12b556ec555138e09fd # v4.38.1
-            #   with:
-            #     sarif_file: trivy-results.sarif
-            # PRIVATE repo: for a public repo restore the original Summary that prints
-            # the artifact-url output of the "Upload build artifacts" step (see git history).
+            - name: Upload Trivy SARIF
+              if: always()
+              uses: github/codeql-action/upload-sarif@1c5b675653bb5c22dbe9b12b556ec555138e09fd # v4.38.1
+              with:
+                  sarif_file: trivy-results.sarif
             - name: Summary
               if: always()
               env:
                   JOB_STATUS: ${{ job.status }}
+                  SBOM_URL: ${{ steps.upload-sbom.outputs.artifact-url }}
               run: |
                   {
                     echo "## CI summary"
                     echo ""
-                    echo "Job status: $JOB_STATUS (private repo)."
+                    echo "Job status: $JOB_STATUS"
+                    echo "SBOM: $SBOM_URL"
                   } >> "$GITHUB_STEP_SUMMARY"
