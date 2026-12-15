@@ -26,8 +26,8 @@
     },
     "devDependencies": {
         "@biomejs/biome": "2.6.10",
-        "@cloudflare/vitest-plugin": "1.11.1",
-        "@types/node": "26.6.11",
+        "@cloudflare/vitest-plugin": "1.11.3",
+        "@types/node": "26.6.12",
         "lefthook": "2.3.2",
         "typescript": "6.0.3",
         "vitest": "5.1.2",
