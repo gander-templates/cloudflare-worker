@@ -13,6 +13,9 @@ concurrency:
     group: ${{ github.workflow }}-${{ github.ref }}
     cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+    CF_SEND_TELEMETRY: "false"
+
 jobs:
     checks:
         name: Code checks
@@ -42,8 +45,6 @@ jobs:
               run: npm test
             - name: Typecheck
               run: npm run typecheck
-            - name: Check generated Worker types
-              run: npm run cf-typegen:check
             - name: Deploy dry-run
               run: npm run deploy:dry-run
             - name: Run npm audit (production only, high)

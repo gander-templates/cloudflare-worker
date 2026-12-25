@@ -3,16 +3,21 @@
 Cloudflare Pages = static files + `functions/` (file-based routes). A Worker covers the same with static `assets` plus a `fetch` handler. The one difference: there is no file-based routing, so routes are matched in code.
 
 1. Put static files in `public/`.
-2. Enable assets in `wrangler.jsonc`. `run_worker_first` sends only matching paths to your code; everything else is served from `public/` directly.
+2. Enable assets. `runWorkerFirst` sends only matching paths to your code; everything else is served from `public/` directly. In `cloudflare.config.ts` (add `bindings` to the `cf/config` import):
 
-    ```jsonc
-    {
-        "assets": {
-            "directory": "./public",
-            "binding": "ASSETS",
-            "run_worker_first": ["/api/*"]
-        }
+    ```ts
+    worker: {
+        assets: { runWorkerFirst: ["/api/*"] },
+        env: { ASSETS: bindings.assets() },
     }
+    ```
+
+    and point `wrangler.config.ts` at the directory:
+
+    ```ts
+    import { defineWranglerConfig } from "wrangler/experimental-config";
+
+    export default defineWranglerConfig({ assetsDirectory: "./public", types: { generate: false } });
     ```
 
 3. Run `npm run cf-typegen` so `env.ASSETS` is typed, then handle the routes in `src/index.ts`:
