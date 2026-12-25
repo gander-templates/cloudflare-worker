@@ -3,5 +3,5 @@
     "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
     "formatter": { "indentStyle": "space", "indentWidth": 4 },
     "linter": { "enabled": true },
-    "files": { "includes": ["**", "!.cloudflare"] }
+    "files": { "includes": ["**", "!.cloudflare", "!**/*.md"] }
 }
