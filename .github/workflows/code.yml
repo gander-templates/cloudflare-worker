@@ -113,7 +113,7 @@ jobs:
             - name: Run npm audit (production only, high)
               run: npm audit --omit=dev --audit-level=high
             - name: Quality (Biome)
-              run: npx biome ci .
+              run: npm run lint
 
     # Gate under the old check name. always(): a skipped required check counts as passed.
     checks:
