@@ -23,7 +23,7 @@ export default defineConfig((ctx) => ({
         observability: {
             enabled: true,
             headSamplingRate: ctx.isPreview ? 1 : 0.1,
-            redactQueryString: ctx.isPreview ? false : true,
+            redactQueryString: !ctx.isPreview,
             issues: { enabled: true },
             logs: { enabled: true, invocationLogs: true, persist: true },
             traces: {
