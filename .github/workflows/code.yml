@@ -17,12 +17,15 @@ env:
     CF_SEND_TELEMETRY: "false"
 
 jobs:
-    checks:
-        name: Code checks
+    # Holds the write token, so it must never run npm or repository code.
+    scan:
+        name: Dependency scan
         runs-on: ubuntu-26.04
         permissions:
             contents: read
             security-events: write # upload Trivy SARIF to the Security tab
+        outputs:
+            sbom-url: ${{ steps.upload-sbom.outputs.artifact-url }}
         steps:
             # audit mode only (logs egress, doesn't block); switch to
             # egress-policy: block with an allowed-endpoints list once the audit
@@ -35,25 +38,6 @@ jobs:
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   persist-credentials: false
-            - name: Setup Node
-              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-              with:
-                  node-version-file: .nvmrc
-            - name: Install dependencies
-              run: npm ci --ignore-scripts
-            - name: Test
-              run: npm test
-            - name: Typecheck
-              run: npm run typecheck
-            - name: Deploy dry-run
-              run: npm run deploy:dry-run
-            - name: Run npm audit (production only, high)
-              run: npm audit --omit=dev --audit-level=high
-
-            - name: Verify registry signatures and provenance
-              run: npm audit signatures
-            - name: Quality (Biome)
-              run: npx biome ci .
             # syft >= v1.46.0 needed for lockfile cataloging; pinned below.
             - name: Generate SBOM (SPDX)
               uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
@@ -86,6 +70,8 @@ jobs:
                   ignore-unfixed: true
                   format: sarif
                   output: trivy-results.sarif
+                  # No Actions cache: jobs running npm code could poison it.
+                  cache: false
             # if: always() so a failed scan above still gets its findings
             # uploaded for review in the Security tab.
             - name: Upload Trivy SARIF
@@ -93,15 +79,65 @@ jobs:
               uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
               with:
                   sarif_file: trivy-results.sarif
+                  # Keeps the id from when this ran in the `checks` job, so open alerts can still close.
+                  category: .github/workflows/code.yml:checks
+
+    build:
+        name: Build and test
+        runs-on: ubuntu-26.04
+        permissions:
+            contents: read
+        steps:
+            - name: Harden Runner
+              uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+              with:
+                  egress-policy: audit
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - name: Setup Node
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version-file: .nvmrc
+            - name: Install dependencies
+              run: npm ci --ignore-scripts
+            - name: Verify registry signatures and provenance
+              run: npm audit signatures
+            - name: Test
+              run: npm test
+            - name: Typecheck
+              run: npm run typecheck
+            - name: Deploy dry-run
+              run: npm run deploy:dry-run
+            - name: Run npm audit (production only, high)
+              run: npm audit --omit=dev --audit-level=high
+            - name: Quality (Biome)
+              run: npx biome ci .
+
+    # Gate under the old check name. always(): a skipped required check counts as passed.
+    checks:
+        name: Code checks
+        needs: [scan, build]
+        if: always()
+        runs-on: ubuntu-26.04
+        permissions: {}
+        steps:
+            - name: Harden Runner
+              uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+              with:
+                  egress-policy: audit
             - name: Summary
-              if: always()
               env:
-                  JOB_STATUS: ${{ job.status }}
-                  SBOM_URL: ${{ steps.upload-sbom.outputs.artifact-url }}
+                  SCAN_RESULT: ${{ needs.scan.result }}
+                  BUILD_RESULT: ${{ needs.build.result }}
+                  SBOM_URL: ${{ needs.scan.outputs.sbom-url }}
               run: |
                   {
                     echo "## CI summary"
                     echo ""
-                    echo "Job status: $JOB_STATUS"
+                    echo "Dependency scan: $SCAN_RESULT"
+                    echo "Build and test: $BUILD_RESULT"
                     echo "SBOM: $SBOM_URL"
                   } >> "$GITHUB_STEP_SUMMARY"
+                  [ "$SCAN_RESULT" = success ] && [ "$BUILD_RESULT" = success ]
