@@ -16,30 +16,17 @@ export default defineConfig((ctx) => ({
         // Previews do not inherit production bindings or secrets: give every binding a preview value here.
         env: {
             ENVIRONMENT: bindings.text(
-                ctx.isPreview ? "preview" : "production",
+                ctx.isPreview ? "PREVIEW" : "PRODUCTION",
             ),
         },
-        // Previews are the dev environment (non-production branches), so keep full observability there.
-        // In production with real traffic lower headSamplingRate, or set redactQueryString if URLs carry tokens.
-        observability: ctx.isPreview
-            ? {
-                  enabled: true,
-                  headSamplingRate: 1,
-                  redactQueryString: false,
-                  issues: { enabled: true },
-                  logs: {
-                      enabled: true,
-                      headSamplingRate: 1,
-                      invocationLogs: true,
-                      persist: true,
-                  },
-                  traces: { enabled: true, headSamplingRate: 1, persist: true },
-              }
-            : {
-                  enabled: true,
-                  issues: { enabled: true },
-                  logs: { enabled: true },
-                  traces: { enabled: true },
-              },
+        // Full sampling by default; with real traffic use e.g. `headSamplingRate: ctx.isPreview ? 1 : 0.1`.
+        observability: {
+            enabled: true,
+            headSamplingRate: 1,
+            redactQueryString: false,
+            issues: { enabled: true },
+            logs: { enabled: true, invocationLogs: true, persist: true },
+            traces: { enabled: true, persist: true },
+        },
     },
 }));
