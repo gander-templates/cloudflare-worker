@@ -12,13 +12,7 @@ Cloudflare Pages = static files + `functions/` (file-based routes). A Worker cov
     }
     ```
 
-    and point `wrangler.config.ts` at the directory:
-
-    ```ts
-    import { defineWranglerConfig } from "wrangler/experimental-config";
-
-    export default defineWranglerConfig({ assetsDirectory: "./public", types: { generate: false } });
-    ```
+    The Vite build takes `public/` as the assets directory, so no further setting is needed.
 
 3. Run `npm run cf-typegen` so `env.ASSETS` is typed, then handle the routes in `src/index.ts`:
 
